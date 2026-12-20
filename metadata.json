@@ -1,0 +1,6 @@
+{
+  "name": "Sổ Tay Vốn",
+  "description": "Sổ tay quản lý vốn Anti-Martingale 3 tay kèm ván gỡ BBB, gieo 3 xúc xắc Tài/Xỉu bằng Python thật (vào lúc 10s–40s), làm tròn tiền cược đến chục đ và mô phỏng nhanh trên trình duyệt.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
