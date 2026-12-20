@@ -1,32 +1,16 @@
 import { Check, Copy, Dices } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { getBundledPythonSource, rollThreeDiceInBrowser } from '../lib/diceRoller';
 import { formatRollText } from '../lib/strategy';
-import type { DiceRollResult, PythonSourceInfo } from '../lib/types';
+import type { DiceRollResult } from '../lib/types';
 import { DiceIcon } from './DiceIcon';
 
 export function RulesView() {
-  const [sourceInfo, setSourceInfo] = useState<PythonSourceInfo | null>(null);
-  const [sourceError, setSourceError] = useState<string | null>(null);
+  const sourceInfo = getBundledPythonSource();
   const [copiedCode, setCopiedCode] = useState(false);
-
   const [testRoll, setTestRoll] = useState<DiceRollResult | null>(null);
-  const [isTesting, setIsTesting] = useState(false);
-  const [testError, setTestError] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetch('/api/python-source')
-      .then(async (res) => {
-        const data = await res.json();
-        if (!res.ok || data.error) throw new Error(data.error || 'Không đọc được mã Python.');
-        setSourceInfo(data as PythonSourceInfo);
-      })
-      .catch((err) => {
-        setSourceError(err instanceof Error ? err.message : 'Lỗi tải mã Python.');
-      });
-  }, []);
 
   const handleCopyCode = async () => {
-    if (!sourceInfo) return;
     try {
       await navigator.clipboard.writeText(sourceInfo.source);
       setCopiedCode(true);
@@ -36,19 +20,8 @@ export function RulesView() {
     }
   };
 
-  const handleTestRoll = async () => {
-    setIsTesting(true);
-    setTestError(null);
-    try {
-      const res = await fetch('/api/roll', { cache: 'no-store' });
-      const data = await res.json();
-      if (!res.ok || data.error) throw new Error(data.error || 'Không thể chạy Python.');
-      setTestRoll(data as DiceRollResult);
-    } catch (err) {
-      setTestError(err instanceof Error ? err.message : 'Lỗi chạy thử Python.');
-    } finally {
-      setIsTesting(false);
-    }
+  const handleTestRoll = () => {
+    setTestRoll(rollThreeDiceInBrowser());
   };
 
   return (
@@ -75,7 +48,7 @@ export function RulesView() {
             <strong>Quy tắc gỡ BBB</strong>: Nếu thua liên tiếp 3 ván (BBB), ván thứ 4 đánh 50% tổng số dư hiện tại (làm tròn chục đ; hoặc số cố định nếu đặt khi mở phiên). Dù thắng hay thua ở ván gỡ đều reset chu kỳ về Tay 1.
           </li>
           <li>
-            <strong>Gieo quẻ Python & kiểm tra sau random</strong>: Mỗi lần gieo gọi mã Python 3 thật trả 3 xúc xắc (3–10 Xỉu, 11–18 Tài) kèm mốc <code>vào lúc 10s–40s</code>. Sau khi random, bạn tự kiểm tra và bấm xác nhận Thắng/Thua rồi ứng dụng mới cộng/trừ vốn.
+            <strong>Gieo quẻ 3 xúc xắc & kiểm tra sau random</strong>: Mỗi lần gieo sinh ngẫu nhiên 3 xúc xắc (3–10 Xỉu, 11–18 Tài) kèm mốc <code>vào lúc 10s–40s</code> ngay trên trình duyệt bằng bộ sinh số an toàn <code>crypto.getRandomValues</code> (tương thích chạy tĩnh trên GitHub Pages, Netlify, Vercel). Sau khi random, bạn tự kiểm tra và bấm xác nhận Thắng/Thua rồi ứng dụng mới cộng/trừ vốn.
           </li>
         </ol>
 
@@ -118,32 +91,30 @@ export function RulesView() {
         </div>
       </section>
 
-      {/* Live Python source panel */}
+      {/* Bundled Python reference source panel */}
       <section className="rounded-xl border border-rule bg-sheet overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule px-5 py-3.5">
           <div>
             <h2 className="text-sm font-semibold text-ink">
-              Mã nguồn Python đang chạy trên máy chủ
+              Mã Python tham khảo để đối chiếu logic
             </h2>
             <p className="text-xs text-ink-subtle font-mono">
-              {sourceInfo ? `${sourceInfo.filename} · ${sourceInfo.pythonVersion}` : 'dice_roller.py'}
+              {sourceInfo.filename} · {sourceInfo.pythonVersion}
             </p>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={handleTestRoll}
-              disabled={isTesting}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-rule px-3 py-1.5 text-xs font-medium text-ink hover:border-rule-strong disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-rule px-3 py-1.5 text-xs font-medium text-ink hover:border-rule-strong whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Dices className="h-3.5 w-3.5" />
-              {isTesting ? 'Đang chạy...' : 'Chạy thử'}
+              Chạy thử
             </button>
             <button
               type="button"
               onClick={handleCopyCode}
-              disabled={!sourceInfo}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-rule px-3 py-1.5 text-xs font-medium text-ink-muted hover:border-rule-strong hover:text-ink disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-rule px-3 py-1.5 text-xs font-medium text-ink-muted hover:border-rule-strong hover:text-ink whitespace-nowrap shrink-0 cursor-pointer"
             >
               {copiedCode ? <Check className="h-3.5 w-3.5 text-gain" /> : <Copy className="h-3.5 w-3.5" />}
               {copiedCode ? 'Đã sao chép' : 'Sao chép mã'}
@@ -151,36 +122,24 @@ export function RulesView() {
           </div>
         </div>
 
-        {(testRoll || testError) && (
+        {testRoll && (
           <div className="border-b border-rule bg-paper px-5 py-3">
-            {testError ? (
-              <div className="text-xs text-loss">{testError}</div>
-            ) : (
-              testRoll && (
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="flex items-center gap-1.5">
-                    {testRoll.dice.map((d, i) => (
-                      <DiceIcon key={i} value={d} size="sm" animate />
-                    ))}
-                  </div>
-                  <div className="font-mono text-xs text-ink tabular-nums">
-                    {formatRollText(testRoll)}
-                  </div>
-                </div>
-              )
-            )}
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-1.5">
+                {testRoll.dice.map((d, i) => (
+                  <DiceIcon key={i} value={d} size="sm" animate />
+                ))}
+              </div>
+              <div className="font-mono text-xs text-ink tabular-nums">
+                {formatRollText(testRoll)}
+              </div>
+            </div>
           </div>
         )}
 
-        {sourceError ? (
-          <div className="px-5 py-6 text-xs text-loss">{sourceError}</div>
-        ) : !sourceInfo ? (
-          <div className="px-5 py-6 text-xs text-ink-subtle">Đang tải mã nguồn Python...</div>
-        ) : (
-          <pre className="overflow-x-auto bg-[#0F172A] px-4 sm:px-5 py-4 text-[11px] sm:text-xs leading-relaxed text-slate-100 font-mono">
-            <code>{sourceInfo.source}</code>
-          </pre>
-        )}
+        <pre className="overflow-x-auto bg-[#0F172A] px-4 sm:px-5 py-4 text-[11px] sm:text-xs leading-relaxed text-slate-100 font-mono">
+          <code>{sourceInfo.source}</code>
+        </pre>
       </section>
     </div>
   );

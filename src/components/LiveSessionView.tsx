@@ -1,5 +1,6 @@
 import { Check, Copy, Dices, Lock, RotateCcw, Undo2 } from 'lucide-react';
 import { useState } from 'react';
+import { rollThreeDiceInBrowser } from '../lib/diceRoller';
 import {
   applyRoundOutcome,
   calculateStakeForState,
@@ -13,7 +14,7 @@ import {
   roundMoney,
   undoLastRound,
 } from '../lib/strategy';
-import type { DiceRollResult, RoundOutcome, SessionRecord } from '../lib/types';
+import type { RoundOutcome, SessionRecord } from '../lib/types';
 import { DiceIcon } from './DiceIcon';
 import { EquityChart } from './EquityChart';
 
@@ -72,23 +73,18 @@ export function LiveSessionView({
   const chartPoints = [session.config.initialCapital, ...session.rounds.map((r) => r.balanceAfter)];
   const pendingRoll = session.pendingRoll ?? null;
 
-  const handleRollPython = async () => {
+  const handleRollDice = () => {
     if (!isActive || isRolling) return;
     setIsRolling(true);
     setRollError(null);
     setCopiedRoll(false);
 
     try {
-      const response = await fetch('/api/roll', { cache: 'no-store' });
-      const payload = await response.json();
-      if (!response.ok || payload.error) {
-        throw new Error(payload.error || 'Không thể chạy script Python.');
-      }
-      const roll = payload as DiceRollResult;
+      const roll = rollThreeDiceInBrowser();
       onUpdateSession({ ...session, pendingRoll: roll });
       setRollAnimKey((k) => k + 1);
     } catch (err) {
-      setRollError(err instanceof Error ? err.message : 'Lỗi kết nối tới máy chủ Python.');
+      setRollError(err instanceof Error ? err.message : 'Không thể gieo xúc xắc.');
     } finally {
       setIsRolling(false);
     }
@@ -336,11 +332,11 @@ export function LiveSessionView({
             </div>
           </section>
 
-          {/* Python 3-Dice Roller & Verification Card */}
+          {/* 3-Dice Roller & Verification Card */}
           <section className="rounded-xl border border-rule bg-sheet">
             <div className="flex items-center justify-between gap-3 border-b border-rule px-5 py-3.5">
               <div>
-                <h2 className="text-sm font-semibold text-ink">Gieo quẻ 3 xúc xắc Python</h2>
+                <h2 className="text-sm font-semibold text-ink">Gieo quẻ 3 xúc xắc</h2>
                 <p className="text-xs text-ink-subtle">
                   Xỉu 3–10 · Tài 11–18 · Mốc vào lúc 10s–40s
                 </p>
@@ -386,7 +382,7 @@ export function LiveSessionView({
                       </div>
                       <div className="mt-0.5 text-[11px] font-mono text-ink-subtle tabular-nums">
                         {pendingRoll.dice.join(' + ')} = {pendingRoll.total}
-                        {pendingRoll.isTriple ? ' · Bộ ba' : ''} · Python {pendingRoll.pythonVersion}
+                        {pendingRoll.isTriple ? ' · Bộ ba' : ''}
                       </div>
                     </div>
                   </div>
@@ -426,7 +422,7 @@ export function LiveSessionView({
                       <div className="flex items-center justify-between text-xs text-ink-subtle pt-0.5">
                         <button
                           type="button"
-                          onClick={handleRollPython}
+                          onClick={handleRollDice}
                           disabled={isRolling}
                           className="hover:text-pen hover:underline disabled:opacity-50 cursor-pointer"
                         >
@@ -447,12 +443,12 @@ export function LiveSessionView({
                 <div className="space-y-4">
                   <button
                     type="button"
-                    onClick={handleRollPython}
+                    onClick={handleRollDice}
                     disabled={!isActive || isRolling}
                     className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-pen px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-pen-hover disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                   >
                     <Dices className="h-4 w-4" />
-                    {isRolling ? 'Đang chạy Python...' : 'Gieo quẻ Python (10s–40s)'}
+                    Gieo quẻ xúc xắc (10s–40s)
                   </button>
 
                   {isActive && (
@@ -545,7 +541,7 @@ export function LiveSessionView({
                   </span>
                 </div>
               ) : (
-                <span className="text-xs text-ink-subtle">Chưa có ván gieo quẻ Python</span>
+                <span className="text-xs text-ink-subtle">Chưa có ván gieo quẻ</span>
               )}
             </div>
 
@@ -575,7 +571,7 @@ export function LiveSessionView({
               </div>
             ) : (
               <p className="mt-2 text-xs text-ink-subtle">
-                Dải T/X sẽ tự ghi nhận khi bạn xác nhận kết quả sau mỗi lần gieo quẻ Python.
+                Dải T/X sẽ tự ghi nhận khi bạn xác nhận kết quả sau mỗi lần gieo quẻ xúc xắc.
               </p>
             )}
           </section>
@@ -605,7 +601,7 @@ export function LiveSessionView({
               <div className="px-5 py-12 text-center">
                 <p className="text-sm font-medium text-ink">Chưa có ván nào được ghi</p>
                 <p className="mt-1 text-xs text-ink-subtle">
-                  Bấm <strong>Gieo quẻ Python</strong> rồi xác nhận Thắng/Thua, hoặc dùng nút ghi trực tiếp ở cột trái.
+                  Bấm <strong>Gieo quẻ xúc xắc</strong> rồi xác nhận Thắng/Thua, hoặc dùng nút ghi trực tiếp ở cột trái.
                 </p>
               </div>
             ) : (
@@ -667,7 +663,7 @@ export function LiveSessionView({
                         <th className="py-2.5 pl-5 pr-2 font-medium">#</th>
                         <th className="py-2.5 px-2 font-medium">Giai đoạn</th>
                         <th className="py-2.5 px-2 text-right font-medium">Cược</th>
-                        <th className="py-2.5 px-2 font-medium">Quẻ Python</th>
+                        <th className="py-2.5 px-2 font-medium">Quẻ</th>
                         <th className="py-2.5 px-2 font-medium">Kết quả</th>
                         <th className="py-2.5 px-2 text-right font-medium">Biến động</th>
                         <th className="py-2.5 px-2 text-right font-medium">Số dư sau</th>
